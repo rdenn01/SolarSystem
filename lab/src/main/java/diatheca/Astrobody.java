@@ -2,6 +2,11 @@ package diatheca;
 
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Ellipse;
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.Cursor;
+import java.util.function.Consumer;
 
 public class Astrobody extends Sprite {
 
@@ -16,6 +21,8 @@ public class Astrobody extends Sprite {
     // Visual
     private Color surfaceColor;
     private String name;
+    private String subtitle;
+    private String description;
 
     // Self-computed
     public double x;
@@ -29,8 +36,10 @@ public class Astrobody extends Sprite {
     private double orbitalAngle;
 
     private Circle visualBody;
+    private Ellipse orbitalPath;
+    private Consumer<Astrobody> onSelect;
 
-    public Astrobody(double mass, double radius, double[] coordinates, Color surfaceColor, double orbitalVelocity, double orbitalRadius, double orbitalEccentricity, String name) {
+    public Astrobody(double mass, double radius, double[] coordinates, Color surfaceColor, double orbitalVelocity, double orbitalRadius, double orbitalEccentricity, String name, String subtitle, String description) {
         super(coordinates[0], coordinates[1], surfaceColor);
 
         // Technical traits
@@ -47,16 +56,31 @@ public class Astrobody extends Sprite {
         this.ComputeDensity(mass, this.volume);
 
         this.name = name;
+        this.subtitle = subtitle;
+        this.description = description;
+
         this.visualBody = new Circle(radius, surfaceColor);
 
-        System.out.println(coordinates[0]);
-        System.out.println(this.x);
+        // Functionality for letting a planet be clickable
+        this.visualBody.setCursor(Cursor.HAND);
+        this.visualBody.setOnMouseClicked(e -> {
+            System.out.println("Clicked: " + this.name);
+            if (this.onSelect != null) {
+                this.onSelect.accept(this);
+            }
+        });
 
-        visualBody.setTranslateX(coordinates[0]);
-        visualBody.setTranslateY(coordinates[1]);
-
-        // Visual traits
-        this.surfaceColor = surfaceColor;
+        // Create an orbital path visual (ellipse) for this astrobody.
+        this.orbitalPath = new Ellipse(this.orbitalRadius + this.radius, this.orbitalRadiusMinor + this.radius);
+        this.orbitalPath.setFill(Color.TRANSPARENT);
+        // Darker stroke than the body's surface color for contrast
+        this.orbitalPath.setStroke(surfaceColor.deriveColor(0, 1, 0.6, 1));
+        this.orbitalPath.setStrokeWidth(1.0);
+        this.orbitalPath.getStrokeDashArray().addAll(6.0, 6.0);
+        this.orbitalPath.setMouseTransparent(true);
+            visualBody.setTranslateX(coordinates[0]);
+            visualBody.setTranslateY(coordinates[1]);
+            this.surfaceColor = surfaceColor;
     }
 
     public void CalculateOrbitalSpeed() {
@@ -95,17 +119,37 @@ public class Astrobody extends Sprite {
         return this.name;
     }
 
-    public Circle GetVisual() {
-        return this.visualBody;
+    public String GetSubtitle() {
+        return this.subtitle;
+    }
+
+    public String GetDescription() {
+        return this.description;
+    }
+
+    public Node GetVisual() {
+        Group g = new Group();
+        if (this.orbitalPath != null) {
+            g.getChildren().add(this.orbitalPath);
+        }
+        g.getChildren().add(this.visualBody);
+        return g;
+    }
+
+    public void setOnSelect(Consumer<Astrobody> handler) {
+        this.onSelect = handler;
+    }
+
+    public Color GetSurfaceColor() {
+        return this.surfaceColor;
     }
 
     public void SetAngle(double angle) {
-        System.out.println("Setting angle to: " + angle);
         this.orbitalAngle = angle;
     }
 
     private void ComputeVolume(double radius) {
-        this.volume = (4/3) * Math.PI * Math.pow(radius, 3);
+        this.volume = (4.0/3.0) * Math.PI * Math.pow(radius, 3);
     }
 
     private void ComputeDensity(double mass, double volume) {
